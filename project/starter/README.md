@@ -600,3 +600,39 @@ The first deploy bootstraps CDK (`CDKToolkit` stack) - make sure your credential
 ## License
 
 [License](../../LICENSE.md)
+
+---
+
+## Implementation Decisions and Challenges
+
+This project gave me a better understanding of multi-agent architecture, particularly how specialised agents can work independently while maintaining a shared workflow. I found the coordination between agents, state management and observability to be some of the more interesting aspects of the implementation.
+
+One deviation from the project instructions was creating and configuring the three Knowledge Bases programmatically using Boto3 rather than through the AWS Management Console. I had to do this due to a difficulty in accessing the console at the time. The Knowledge Bases were subsequently validated through retrieval tests, and i confirmed them on the console later when it was accessible.
+
+During testing, I observed that the Inventory and Refund Agents executing at the same time causing  a conflicting WorkflowState updates. For this, i implemented sequential tool execution at the to ensure that dependent agents had access to the necessary information before proceeding, while retaining parallel retrieval across the three Knowledge Bases. I also ensured the final response returned to the customer was the Communication Agent's response rather than a rewritten version from the Orchestrator.
+
+I encountered a refusal when querying the deployed agent about the Premium return policy, despite the same request working locally. I conducted independent Guardrail and model-level diagnostics before redeploying and successfully validating the request without relaxing the existing safety configurations. The exact cause of the initial refusal could not be conclusively established.
+
+Beyond the compulsory requirements, I conducted six additional Guardrail tests covering legitimate enquiries, arithmetic, pricing negotiations, competitor recommendations, legal threats and a prompt injection attempt containing a prohibited request. All six produced the expected outcomes. I also implemented a CloudWatch dashboard to monitor agent invocation frequency, average execution latency, workflow activity and Guardrail interventions using actual system telemetry. I did this because i wanted a more unique project and to how robust the whole system was.
+
+My submission includes three additional screenshots and they have been separated from the compulsory screenshots for clarity.
+
+The project achieved 120/120 in the automated assessment, alongside successful local and deployed runtime testing.
+
+## Submission Screenshots
+
+### Compulsory Submission
+
+| Screenshot | Result |
+|---|---|
+| [Automated assessment](screenshots/compulsory-submission/multi-agent-project_01_automated_test_results.png) | 120/120 (100%) |
+| [X-Ray Service Map - 5 minutes](screenshots/compulsory-submission/multi-agent-project_02_xray_service_map_5_minute_interval.png) | Distributed agent tracing |
+
+### Optional Enhancements
+
+| Screenshot | Purpose |
+|---|---|
+| [X-Ray Service Map - 1 hour](screenshots/optional/multi-agent-project_03_xray_service_map_1_hour_interval.png) | Extended distributed tracing observation |
+| [Adversarial Guardrail validation](screenshots/optional/multi-agent-project_04_adversarial_guardrail_validation.png) | Additional safety validation - 6/6 |
+| [CloudWatch monitoring dashboard](screenshots/optional/multi-agent-project_05_cloudwatch_monitoring_dashboard.png) | Operational monitoring and performance analysis |
+
