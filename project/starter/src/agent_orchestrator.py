@@ -225,10 +225,18 @@ def build_inventory_agent() -> Agent:
     """
 
     # TODO: Create a BedrockModel using the WORKER model
-    pass
-
+    model = BedrockModel(
+        model_id=config.WORKER_MODEL_ID,
+        region_name=config.AWS_REGION,
+        temperature=0.1
+    )
     # TODO: System prompt for the Inventory Agent
-    pass
+    system_prompt = (
+        "You are the NovaMart Inventory Agent. "
+        "Retrieve accurate order and customer information using your tools. "
+        "Report facts only. Do not make refund or return eligibility decisions. "
+        "Never invent customer or order information."
+    )
 
     # TODO: Implement check_order_status
     # NOTE: the Orders table has a COMPOSITE key (customer_id = partition key,
@@ -248,7 +256,14 @@ def build_inventory_agent() -> Agent:
             Order record (order_id, status, product_name, order_date, price, ...)
             or a not-found message
         """
-        pass
+        table = dynamodb.Table(config.ORDERS_TABLE)
+        response = table.get_item(
+            Key={
+                "customer_id": customer_id,
+                "order_id": order_id
+            }
+        )
+        return response.get("Item") or {"error": "Order not found"}
 
     # TODO: Implement get_customer_tier
     @tool
@@ -263,8 +278,11 @@ def build_inventory_agent() -> Agent:
         Returns:
             Customer profile including tier and account details
         """
-        pass
-
+        table = dynamodb.Table(config.CUSTOMERS_TABLE)
+        response = table.get_item(
+        Key={"customer_id": customer_id}
+        )
+        return response.get("Item") or {"error": "Customer not found"}
     # TODO: Implement list_customer_orders
     @tool
     def list_customer_orders(customer_id: str) -> dict:
@@ -277,10 +295,31 @@ def build_inventory_agent() -> Agent:
         Returns:
             List of all orders with order_id, status, order_date, and amount
         """
-        pass
+        table = dynamodb.Table(config.ORDERS_TABLE)
+        response = table.query(
+            KeyConditionExpression=Key("customer_id").eq(customer_id)
+        )
+        orders = response.get("Items", [])
+
+        while response.get("LastEvaluatedKey"):
+            response = table.query(
+                KeyConditionExpression=Key("customer_id").eq(customer_id),
+                ExclusiveStartKey=response["LastEvaluatedKey"]
+            )
+            orders.extend(response.get("Items", []))
+
+        return {"orders": orders}
 
     # TODO: Instantiate and return the Agent
-    pass
+    return Agent(
+    model=model,
+    system_prompt=system_prompt,
+    tools=[
+            check_order_status,
+            get_customer_tier,
+            list_customer_orders
+        ]
+    )
 
 
 # ───────────────────────────────────────────────────────
